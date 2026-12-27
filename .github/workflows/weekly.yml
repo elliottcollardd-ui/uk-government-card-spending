@@ -51,7 +51,9 @@ jobs:
 
       - name: Publish changed rows
         if: env.PUBLISH_URL != ''
-        run: python3 publish/publish.py | tee data/published.txt
+        run: |
+          set -o pipefail
+          python3 publish/publish.py | tee data/published.txt
 
       - name: Build the page
         id: page
