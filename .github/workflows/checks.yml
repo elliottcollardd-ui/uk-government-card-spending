@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.13", cache: pip}
       - run: pip install -r requirements.txt
-      - name: Parsing functions
-        run: ./run.sh build 01 05 && tests/run.sh functions
+      - name: Parsing functions, and a download that is refused at first
+        run: ./run.sh build 01 05 && tests/run.sh functions && python3 tests/test_download.py
       - name: The whole pipeline on 19 published files, step by step and all at once
         run: tests/test_incremental.sh

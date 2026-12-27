@@ -2,12 +2,13 @@
 
 Three steps: search for publications, read each one's record for its attachments, keep those that look like card spending.
 Stops without writing anything if GOV.UK does not answer properly, because a short list would look like files being withdrawn."""
-import concurrent.futures as cf, csv, json, os, re, sys, time, urllib.parse, urllib.request
+import concurrent.futures as cf, csv, json, os, re, sys, urllib.parse, urllib.request
+from download import pause
 
 def get(url):
-    for i in range(6):
+    for i in range(8):
         try: return json.load(urllib.request.urlopen(url, timeout=60))
-        except Exception as e: err = e; time.sleep(2 * (i + 1))
+        except Exception as e: err = e; pause(e, i)
     raise RuntimeError(f"{url}: {err}")
 
 SEARCH = "https://www.gov.uk/api/search.json?"
@@ -55,7 +56,7 @@ if __name__ == "__main__":
     def read(p):
         try: return list(attachments(p))
         except RuntimeError as e: gone.append(str(e)); return []
-    with cf.ThreadPoolExecutor(16) as ex:
+    with cf.ThreadPoolExecutor(8) as ex:
         for rows in ex.map(read, pubs):
             for r in rows: files.setdefault(r[0], r)
     if len(gone) > len(pubs) * 0.005: sys.exit(f"{len(gone)} publications could not be read; stopping. First: {gone[0]}")
