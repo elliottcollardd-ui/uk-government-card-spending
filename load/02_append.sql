@@ -9,7 +9,7 @@ select a.file_id,a.url,a.filename,a.extension,a.attachment_title,a.publication_t
   e.detected_kind,e.encoding,e.sheets,e.rows_extracted,e.blank_rows_skipped,e.extract_error,(select max(run_id) from raw.load_run),true
 from raw.arriving a join downloaded d using(file_id) join extracted e using(file_id);
 \copy raw.sheet_row from 'data/rows.tsv'
-update raw.load_run set rows_added=(select coalesce(sum(rows_extracted),0) from extracted) where run_id=(select max(run_id) from raw.load_run);
+update raw.load_run set files_new=(select count(*) from extracted),rows_added=(select coalesce(sum(rows_extracted),0) from extracted) where run_id=(select max(run_id) from raw.load_run);
 drop table raw.arriving;
 commit;
 create index if not exists sheet_row_file on raw.sheet_row(file_id);
