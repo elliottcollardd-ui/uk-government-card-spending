@@ -59,6 +59,11 @@ create table core.merchant_alias as
 select k.merchant_key as cleaned_text, m.merchant_id, k.match_basis, k.lines from staging.merchant_key k join core.merchant m on m.name=k.merchant;
 alter table core.merchant_alias add primary key(cleaned_text), add foreign key(merchant_id) references core.merchant;
 
+-- Texts that name a person, such as "training for" and a full name. The category still comes from the full text; the text itself is not carried over.
+drop table if exists staging.names_person;
+create table staging.names_person as select t from (select description_raw t from staging.line union select expense_type_raw from staging.line) x where clean.names_a_person(t);
+analyze staging.names_person;
+
 create table core.card_transaction as
 select l.line_id as transaction_id, l.file_id, l.sheet, l.row_no, f.organisation_id, nullif(l.entity_raw,'#N/A') as sub_body,
   d.spend_date, d.date_basis, d.date_note, l.amount, (l.amount<0) as is_refund,
@@ -66,7 +71,9 @@ select l.line_id as transaction_id, l.file_id, l.sheet, l.row_no, f.organisation
   c.category as category_id, c.basis as category_basis,
   case when l.mcc_raw ~ '^\d{3,4}(\.0)?$' then lpad(regexp_replace(l.mcc_raw,'\.0$',''),4,'0') when l.mcc_desc_raw ~ '^\d{4}$' then l.mcc_desc_raw end as mcc,
   coalesce(l.mcc_desc_raw,case when l.mcc_raw !~ '^\d' then l.mcc_raw end,l.mcc_group_raw) as bank_category_text,
-  l.expense_type_raw as expense_type, l.description_raw as description, l.reference_raw as reference, l.location_raw as location,
+  case when p1.t is not null then '[hidden: names a person]' else l.expense_type_raw end as expense_type,
+  case when p2.t is not null then '[hidden: names a person]' else l.description_raw end as description,
+  l.reference_raw as reference, l.location_raw as location,
   case when clean.amount(l.amount_raw) is null then 'amount recovered from a date, pence lost'
        when l.amount>1000000 and l.merchant_raw is not null then 'probably not in pounds'
        when l.amount>200000 and l.merchant_raw is null then 'one line for a whole month'
@@ -75,6 +82,7 @@ from staging.line l join staging.verdict v on v.line_id=l.line_id and v.rejected
 join staging.dated d on d.line_id=l.line_id join core.source_file f on f.file_id=l.file_id
 join staging.evidence e on e.line_id=l.line_id left join staging.merchant_usual u on u.merchant=e.merchant
 left join staging.merchant_text mt on mt.raw=l.merchant_raw left join core.merchant m on m.name=e.merchant
+left join staging.names_person p1 on p1.t=l.expense_type_raw left join staging.names_person p2 on p2.t=l.description_raw
 cross join lateral (select case when e.c_rule='travel.agent' then (select x from unnest(array[e.c_expense,e.c_desc,e.c_group]) x where x like 'travel.%' and x not in ('travel.agent','travel.other') limit 1) end as booked) b
 cross join lateral (select * from (values
   -- The agent's own fee is a line marked 'hotels' or 'scheduled air': £2.45 appears 56,000 times. Nobody flies or sleeps for under £25, so it is a fee.

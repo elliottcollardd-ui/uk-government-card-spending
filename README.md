@@ -48,6 +48,11 @@ a file titled August 2026 in which most purchases are dated October 2025.
 passed, because each test only looked at the files that had arrived. Comparing the result with a copy built elsewhere showed the gap. The
 downloader now waits as long as GOV.UK tells it to, and the run stops if files are missing.
 
+**People are left out.** Some departments left cardholder names in their files, or wrote "training for" and a full name. Name columns are
+never loaded into the finished tables, and a description that names a person is replaced with "[hidden: names a person]" (its category still
+comes from the full text). The rule looks for first names, titles and initials, so it can miss an unusual name. Sellers keep the
+name the department published, including people who trade under their own name. The raw rows are kept encrypted between runs.
+
 ## Does it work?
 
 Tests run against a real PostgreSQL server, never a mock.
@@ -79,6 +84,9 @@ Then start with `select * from report.transaction limit 20;` or `select * from r
 
 To publish to another PostgreSQL server, set `PUBLISH_URL` to its connection string and run `python3 publish/publish.py`.
 In GitHub, add it as a repository secret with the same name; without it, the weekly run skips that step.
+
+The weekly run also needs a repository secret called `STATE_KEY`, any long password. It locks the raw rows kept for the next run. Without it,
+every run loads all files again.
 
 ## Where things are
 

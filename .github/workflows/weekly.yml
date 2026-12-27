@@ -16,6 +16,7 @@ jobs:
       PGDATABASE: gpc
       GH_TOKEN: ${{ github.token }}
       PUBLISH_URL: ${{ secrets.PUBLISH_URL }}
+      STATE_KEY: ${{ secrets.STATE_KEY }}
     services:
       postgres:
         image: postgres:16
@@ -37,7 +38,8 @@ jobs:
         id: state
         run: |
           mkdir -p data
-          if gh release download state -p raw.dump -D data 2> /dev/null; then
+          if [ -n "$STATE_KEY" ] && gh release download data -p raw.dump.gpg -D data 2> /dev/null; then
+            gpg --batch --quiet --passphrase-fd 0 -o data/raw.dump -d data/raw.dump.gpg <<< "$STATE_KEY"
             pg_restore --no-owner -d gpc data/raw.dump; echo "mode=update" >> "$GITHUB_OUTPUT"
           else echo "No earlier rows: loading everything in ingest/sources.csv"; echo "mode=first" >> "$GITHUB_OUTPUT"; fi
 
@@ -63,12 +65,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with: {path: public}
 
-      - name: Keep the rows for next time, and offer the finished database for download
+      - name: Offer the finished database for download, and keep the rows for next time
         run: |
-          pg_dump -Fc -Z zstd:6 -n raw -f data/raw.dump
           pg_dump -Fc -Z zstd:6 -n core -n report -f data/card_spending.dump
-          gh release view state > /dev/null 2>&1 || gh release create state --title "Latest data" --notes "Replaced by every weekly run. card_spending.dump is the finished database; raw.dump is what the next run starts from."
-          gh release upload state data/raw.dump data/card_spending.dump --clobber
+          gh release view data > /dev/null 2>&1 || gh release create data --title "Finished database" --notes "Replaced by every weekly run. card_spending.dump is the finished database. raw.dump.gpg is what the next run starts from: the rows as published, encrypted because some departments left staff names in their files."
+          gh release upload data data/card_spending.dump --clobber
+          if [ -z "$STATE_KEY" ]; then echo "::warning::No STATE_KEY secret, so the rows are not kept and the next run loads everything again."; exit 0; fi
+          pg_dump -Fc -Z zstd:6 -n raw -f data/raw.dump
+          gpg --batch --yes --passphrase-fd 0 --symmetric --cipher-algo AES256 --compress-algo none -o data/raw.dump.gpg data/raw.dump <<< "$STATE_KEY"
+          gh release upload data data/raw.dump.gpg --clobber
 
       - name: Say what happened, and ask for help with files that were held back
         run: |

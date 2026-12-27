@@ -46,3 +46,33 @@ create or replace function clean.amount_from_date(t text) returns numeric langua
 
 -- An id that depends only on the name, so the same merchant keeps its id in every build.
 create or replace function clean.stable_id(t text) returns bigint language sql immutable parallel safe as $$ select ('x'||left(md5(t),15))::bit(60)::bigint $$;
+
+-- Does a free-text field name a person? Departments sometimes wrote "training for" and a full name. Those fields are hidden in the finished tables.
+-- It looks for a common first name, a title or an initial, followed by a surname. Hiding one too many costs little, so only frequent places and firms are let through.
+create or replace function clean.names_a_person(t text) returns boolean language sql immutable parallel safe as $$
+ with n as (select 'Aaron|Abdul|Abigail|Adam|Adefunke|Adil|Adrian|Agnes|Ahmed|Aidan|Aimee|Aiofe|Aisha|Alan|Alastair|Alex|Alexander|Alexandra|Alfred|Ali|Alice|Alicia|Alison|Alistair|'
+  'Allison|Amanda|Amelia|Amina|Amy|Andrea|Andrew|Andy|Angela|Angie|Angus|Anita|Ann|Anna|Anne|Annette|Anthony|Antonia|Aoife|Archie|Arthur|Ashley|Audrey|Barbara|Barrie|'
+  'Beatrice|Becca|Ben|Benjamin|Bente|Bernadette|Bernard|Beth|Bethan|Beverley|Bradley|Brenda|Brian|Bridget|Bridie|Brogan|Bruce|Bryan|Bryony|Callum|Cameron|Carl|Carol|'
+  'Caroline|Carolyn|Catherine|Cecilia|Charlene|Charles|Charlie|Charlotte|Cheryl|Chloe|Chris|Christian|Christina|Christine|Christopher|Claire|Clare|Claudia|Clive|Colin|'
+  'Connor|Corinna|Craig|Crhis|Curtis|Damian|Dan|Dani|Daniel|Darren|Dave|David|Dawn|Dean|Debbie|Deborah|Declan|Deepika|Denis|Denise|Derek|Desmond|Diane|Dominic|Donna|'
+  'Doreen|Dorothy|Douglas|Duncan|Dylan|Ed|Eddie|Edward|Eileen|Eimear|Elaine|Eleanor|Elisabeth|Elizabeth|Ellen|Ellie|Elsie|Emele|Emily|Emma|Eric|Estelle|Evelyn|Ewan|'
+  'Fatima|Felicity|Fergus|Finlay|Fiona|Frances|Francis|Frank|Fraser|Freya|Gail|Gareth|Gary|Gavin|Gemma|Geoff|George|Georgina|Geraldine|Gerard|Gillian|Glen|Gordon|Grace|'
+  'Graham|Grahame|Greg|Gretchen|Gwen|Hamza|Hannah|Harry|Harshbir|Hassan|Hayleigh|Hayley|Hazel|Heather|Helen|Hema|Henry|Hilary|Holly|Howard|Hugh|Hugo|Iain|Ian|Ibrahim|'
+  'Imran|Irene|Isabel|Isabella|Isla|Ivan|Jack|Jackie|Jacob|Jacqueline|Jade|Jake|James|Jamie|Jan|Jane|Janet|Janice|Jasmine|Jason|Jean|Jen|Jenna|Jennifer|Jenny|Jeremy|'
+  'Jess|Jessica|Jill|Jim|Jo|Joan|Joanna|Joanne|Jodie|Joe|John|Jon|Jonathan|Joseph|Josh|Joshua|Joyce|Judith|Julia|Julian|Julie|Juliette|Justin|Karen|Karl|Kate|Katherine|'
+  'Kathleen|Kathryn|Katie|Katy|Kay|Keith|Kelly|Ken|Kenneth|Kerry|Kevin|Kieran|Kim|Kirsten|Kirstie|Kirsty|Lara|Laura|Lauren|Laverne|Lea|Leanne|Lee|Leigh|Len|Leon|Leonard|'
+  'Lesley|Leslie|Lewis|Liam|Lily|Linda|Lindsay|Lisa|Liv|Liz|Lizzie|Lloyd|Lorna|Lorraine|Louise|Lucas|Lucy|Luke|Lydia|Lyn|Lynda|Lynette|Lynn|Lynne|Maggie|Maisie|Malcolm|'
+  'Manbai|Mandy|Marc|Marcus|Margaret|Maria|Marian|Marie|Marilyn|Marion|Mark|Marlon|Martha|Martin|Martyn|Mary|Matt|Matthew|Maureen|Maxine|Megan|Melanie|Michael|Michelle|'
+  'Mike|Miriam|Mohamed|Mohammad|Mohammed|Moira|Molly|Monica|Mopelola|Muhammad|Murray|Nadia|Naomi|Natalie|Natasha|Nathan|Neil|Niall|Nicholas|Nick|Nicky|Nicola|Nigel|Nina|'
+  'Noel|Norma|Norman|Oliver|Olivia|Omar|Oscar|Owen|Paige|Pam|Pamela|Pat|Patricia|Patrick|Paul|Paula|Pauline|Penny|Pete|Peter|Phil|Philip|Philippa|Priya|Rachel|Rafiq|Raj|'
+  'Rajamahendri|Ralph|Ravi|Ray|Raymond|Rebecca|Rebekah|Reece|Rhys|Richard|Rita|Rob|Robert|Robin|Roderick|Roger|Ronald|Ronnie|Rose|Rosemary|Rosie|Ross|Rowena|Roy|Rupert|'
+  'Russell|Ruth|Ryan|Sabina|Sabrina|Saffron|Sally|Sam|Samantha|Samina|Samuel|Sandra|Sanjay|Sara|Sarah|Scott|Sean|Sebastian|Shane|Sharon|Shaun|Sheena|Sheila|Shelley|'
+  'Sheryl|Shirley|Simon|Sinead|Siobhan|Sonia|Sophie|Stella|Steph|Stephan|Stephanie|Stephen|Steve|Steven|Stewart|Stuart|Sue|Sunil|Susan|Sushma|Suzanna|Suzanne|Sylvia|'
+  'Talia|Tamsin|Tanya|Tapavi|Tara|Tarciso|Tariq|Tendai|Teresa|Terry|Theresa|Thomas|Tiffany|Tim|Timothy|Tina|Tingting|Toby|Tom|Tony|Tracey|Tracy|Tre|Trevor|Tristan|Una|'
+  'Usman|Valerie|Vanessa|Verity|Veronica|Vicki|Vicky|Victor|Victoria|Vincent|Vivien|Wai|Warren|Wayne|Wendy|William|Winston|Yasmin|Yvonne|Zac|Zahra|Zainab|Zara|Zoe' as firsts),
+ c as (select regexp_replace(t,'Donna Nook|Lea Marst|Leigh (Depot|Barrier|National)|Lynn (Depot|Office|Angling)|Martin (Down|Dawes)|Mary (Ward|Tavy|Sumner|Flood)|John (Deere|Muir|Street|Ambulance|Wiley)|JOHN (AMBULANCE|WILEY|STREET)|Victoria (Falls|Avenue|Angling)|G(ordon|ORDON) (Research|RESEARCH|Morris)|Lee Mill|Joe (Sandbox|Secure)|Tom Tom|P(at|AT) T(est|EST)|James Well|Ruth Lee|Shirley Sherwood|[NT] (Lancs|Levels?)','','g') as x)
+ select x ~ ('\m('||firsts||') [A-Z][a-z]*[''’-]?[A-Za-z]*[a-z]') or x ~ ('\m('||upper(firsts)||') [A-Z][A-Z''’-]{2,}\M')
+   or x ~ '(\m(for|by|to|and|from) |\s[-/] ?|, ?)[A-Z]\.? [A-Z][a-z]{2,}\M' or x ~ '\m(For|By|To|And|From|Ad|So) [B-WYZ]\.? [A-Z][a-z]{2,}\M'
+   or x ~ '(^|\()[A-Z]\.? [A-Z][a-z]{3,}( -|\)|,|$| (to|and)\M)' or x ~ '& [A-Z]\. [A-Z][a-z]{3,}'
+   or x ~ '\m(CONTACT|APPROVER|FOR|BY) [B-Z]\.? [A-Z]{4,}\M' or x ~ '\m[A-Z]\.? [A-Z][A-Z ''-]{3,20} (APPROV|MCIPD)'
+   or x ~ '\m(Mr|Mrs|Miss|Dr|Sir|Dame)\.? ([A-Z]\.? )?[A-Z][a-z]+' or x ~ '\m(Auth|Appr) [A-Z][a-z]{3,}' from n,c $$;
