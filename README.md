@@ -44,6 +44,10 @@ a file titled August 2026 in which most purchases are dated October 2025.
 
 **If GOV.UK returns a short list, the run stops** instead of treating thousands of files as withdrawn.
 
+**A gap is never published.** The first run on GitHub was refused 112 of 7,529 downloads for asking too fast, and every test still
+passed, because each test only looked at the files that had arrived. Comparing the result with a copy built elsewhere showed the gap. The
+downloader now waits as long as GOV.UK tells it to, and the run stops if files are missing.
+
 ## Does it work?
 
 Tests run against a real PostgreSQL server, never a mock.
