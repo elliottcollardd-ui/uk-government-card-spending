@@ -21,10 +21,10 @@ label{display:block;font-weight:600;margin-top:20px}select{font:inherit;margin-t
 .row{display:grid;grid-template-columns:minmax(0,11em) 1fr minmax(0,6em);gap:12px;align-items:center;padding:5px 0;font-size:15px}
 .row i{display:block;height:14px;border-radius:0 3px 3px 0;background:var(--bar)}.row b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
 .time{--w:min(38%,25em);position:relative;margin-top:22px;padding-bottom:26px}.time .r{display:grid;grid-template-columns:var(--w) 1fr;gap:12px;align-items:center;height:26px;font-size:14px}
-.time .t{position:relative;height:100%;border-bottom:1px solid var(--line)}.time .t u{position:absolute;top:7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--bar)}.time .t u.f{background:var(--hit)}
+.time .t{position:relative;height:100%;margin-right:7px;border-bottom:1px solid var(--line)}.time .t u{position:absolute;top:7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--bar)}.time .t u.f{background:var(--hit)}
 .time .t em{position:absolute;top:2px;font-style:normal;color:var(--soft);font-size:13px;white-space:nowrap;padding:0 12px}
-.axis{display:flex;justify-content:space-between;margin-left:calc(var(--w) + 12px);color:var(--soft);font-size:13px;padding-top:6px}
-.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h3{font-size:17px;margin:0 0 8px}ol{padding-left:1.2em;margin:16px 0 0}li{margin:7px 0}
+.axis{display:flex;justify-content:space-between;padding-right:7px;margin-left:calc(var(--w) + 12px);color:var(--soft);font-size:13px;padding-top:6px}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm b{font-weight:400}.nm abbr{display:none;text-decoration:none}@media(max-width:600px){.time{--w:6.5em}.nm b{display:none}.nm abbr{display:inline}}h3{font-size:17px;margin:0 0 8px}ol{padding-left:1.2em;margin:16px 0 0}li{margin:7px 0}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:8px 12px 8px 0;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}th{color:var(--soft);font-weight:500}
 .tint{background:light-dark(#eef4f1,#12211d)}a{color:inherit}.note{color:var(--soft);font-size:14px}
 </style></head><body>
@@ -47,9 +47,9 @@ const S=D.software,a=S[0],z=S[S.length-1],fy=y=>`${y}-${String(y+1).slice(2)}`,t
 const y1=S[S.length-2],ch=Math.round((z.spend/y1.spend-1)*100);
 $('title').textContent=`Software on government cards: ${m(a.spend)} then, ${m(z.spend)} now`;
 $('lead').textContent=`Software and cloud purchases by the same ${D.panel} public bodies, in financial years from April to March. The latest complete year is ${Math.abs(ch)}% ${ch<0?'below':'above'} the one before it, and ${times.toFixed(1)} times ${fy(a.year)}.`;
-const top=Math.max(...S.map(s=>s.spend)),W=1100,H=330,st=W/S.length;
+const top=Math.max(...S.map(s=>s.spend)),small=innerWidth<600,W=small?620:1100,H=330,st=W/S.length;
 $('chart').setAttribute('viewBox',`0 0 ${W} ${H}`);
-$('chart').innerHTML=S.map((s,i)=>{const h=s.spend/top*240,x=i*st+st*.14,w=st*.72,c=x+w/2;return`<g><title>${fy(s.year)}: ${m(s.spend)}</title><rect x="${x}" y="${H-34-h}" width="${w}" height="${h}" rx="3" fill="${i==S.length-1?'#ff6f59':'#e6f5c8'}"/><text x="${c}" y="${H-44-h}" text-anchor="middle" fill="#fff" font-size="21" font-weight="600">${m(s.spend)}</text><text x="${c}" y="${H-8}" text-anchor="middle" fill="#cfe3dc" font-size="18">${fy(s.year)}</text></g>`}).join('');
+$('chart').innerHTML=S.map((s,i)=>{const h=s.spend/top*240,x=i*st+st*.14,w=st*.72,c=x+w/2;return`<g><title>${fy(s.year)}: ${m(s.spend)}</title><rect x="${x}" y="${H-34-h}" width="${w}" height="${h}" rx="3" fill="${i==S.length-1?'#ff6f59':'#e6f5c8'}"/><text x="${c}" y="${H-44-h}" text-anchor="middle" fill="#fff" font-size="${small?20:21}" font-weight="600">${m(s.spend)}</text><text x="${c}" y="${H-8}" text-anchor="middle" fill="#cfe3dc" font-size="${small?19:18}">${small?fy(s.year).slice(2):fy(s.year)}</text></g>`}).join('');
 $('figs').innerHTML=[['Purchases',n(D.totals.purchases)],['Total spent',m(D.totals.spend)],['Public bodies',D.totals.bodies],['Files read',n(D.files.all)],['Last checked',new Date(D.run.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 const bars=(rows,el)=>{const t=Math.max(...rows.map(r=>r[1]),1);el.innerHTML=rows.map(r=>`<div class="row"><span>${esc(r[0])}</span><span><i style="width:${Math.max(0,r[1]/t*100)}%"></i></span><b>${m(r[1])}</b></div>`).join('')||'<p class="note">This body does not publish seller names.</p>'};
 const tools=[...D.tools].sort((x,y)=>x.name.localeCompare(y.name)),d0=+new Date(D.totals.first),d1=+new Date(D.totals.last);
@@ -57,7 +57,7 @@ $('tool').innerHTML=tools.map(t=>`<option>${esc(t.name)}</option>`).join('');
 const full=Object.fromEntries(D.bodies.map(b=>[b.short,b.name]));
 const tool=()=>{const t=tools.find(t=>t.name==$('tool').value)||tools[0],b=t.bodies;
 $('toolsum').textContent=`${b.length} ${b.length==1?'body has':'bodies have'} bought from ${t.name} by card: ${n(t.purchases)} purchases, ${m(t.spend)} in total. First: ${full[b[0][0]]}, ${mon(b[0][1])}.`;
-$('time').innerHTML=b.map((r,i)=>{const p=(new Date(r[1])-d0)/(d1-d0)*100;return`<div class="r"><span class="nm" title="${esc(full[r[0]]||r[0])}">${esc(full[r[0]]||r[0])}</span><span class="t"><u class="${i?'':'f'}" style="left:${p}%"></u><em style="${p>70?'right:'+(100-p)+'%':'left:'+p+'%'}">${mon(r[1])}</em></span></div>`}).join('')+`<div class="axis"><span>${D.totals.first.slice(0,4)}</span><span>${D.totals.last.slice(0,4)}</span></div>`};
+$('time').innerHTML=b.map((r,i)=>{const p=(new Date(r[1])-d0)/(d1-d0)*100;return`<div class="r"><span class="nm" title="${esc(full[r[0]]||r[0])}"><b>${esc(full[r[0]]||r[0])}</b><abbr>${esc(r[0])}</abbr></span><span class="t"><u class="${i?'':'f'}" style="left:${p}%"></u><em style="${p>70?'right:'+(100-p)+'%':'left:'+p+'%'}">${mon(r[1])}</em></span></div>`}).join('')+`<div class="axis"><span>${D.totals.first.slice(0,4)}</span><span>${D.totals.last.slice(0,4)}</span></div>`};
 $('tool').value=tools.some(t=>t.name=='Slack')?'Slack':tools[0].name;$('tool').onchange=tool;tool();
 $('body').innerHTML=D.bodies.map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('');
 const body=()=>{const b=D.bodies[$('body').value];$('bodysum').textContent=`${n(b.purchases)} purchases worth ${m(b.spend)}, from ${mon(b.first)} to ${mon(b.last)}.`;bars(b.groups,$('groups'));bars(b.sellers||[],$('sellers'))};
