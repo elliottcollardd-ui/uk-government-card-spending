@@ -1,0 +1,88 @@
+name: Weekly update
+on:
+  schedule: [{cron: "23 6 * * 1"}]        # Mondays, 06:23 UTC. Not on the hour, when GitHub is busiest.
+  workflow_dispatch:
+concurrency: {group: weekly, cancel-in-progress: false}
+permissions: {contents: write, issues: write, pages: write, id-token: write}
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs: {public: "${{ steps.page.outputs.public }}"}
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gpc
+      GH_TOKEN: ${{ github.token }}
+      PUBLISH_URL: ${{ secrets.PUBLISH_URL }}
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres, POSTGRES_DB: gpc, POSTGRES_INITDB_ARGS: "--locale=C.UTF-8 --encoding=UTF8"}
+        ports: ["5432:5432"]
+        options: --shm-size=2g --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt
+
+      - name: Give Postgres more memory (this database is thrown away afterwards)
+        run: |
+          psql -q -c "alter system set work_mem='96MB'" -c "alter system set maintenance_work_mem='512MB'" -c "alter system set synchronous_commit=off" -c "alter system set max_wal_size='4GB'"
+          psql -qAt -c "select pg_reload_conf()"
+
+      - name: Bring back the rows loaded so far
+        id: state
+        run: |
+          mkdir -p data
+          if gh release download state -p raw.dump -D data 2> /dev/null; then
+            pg_restore --no-owner -d gpc data/raw.dump; echo "mode=update" >> "$GITHUB_OUTPUT"
+          else echo "No earlier rows: loading everything in ingest/sources.csv"; echo "mode=first" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Load and clean
+        run: ./run.sh ${{ steps.state.outputs.mode }}
+
+      - name: Test (a failure stops the run here, before anything is published)
+        run: |
+          set -o pipefail
+          tests/run.sh 2>&1 | tee data/tests.txt
+
+      - name: Publish changed rows
+        if: env.PUBLISH_URL != ''
+        run: python3 publish/publish.py | tee data/published.txt
+
+      - name: Build the page
+        id: page
+        run: |
+          python3 site/build.py
+          echo "public=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private | not')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5
+        with: {path: public}
+
+      - name: Keep the rows for next time, and offer the finished database for download
+        run: |
+          pg_dump -Fc -Z zstd:6 -n raw -f data/raw.dump
+          pg_dump -Fc -Z zstd:6 -n core -n report -f data/card_spending.dump
+          gh release view state > /dev/null 2>&1 || gh release create state --title "Latest data" --notes "Replaced by every weekly run. card_spending.dump is the finished database; raw.dump is what the next run starts from."
+          gh release upload state data/raw.dump data/card_spending.dump --clobber
+
+      - name: Say what happened, and ask for help with files that were held back
+        run: |
+          psql -qAt -c "select '**'||files_new||' new files**, '||coalesce(rows_added,0)||' rows added, '||files_held||' files held back, '||purchases||' purchases in total.' from core.pipeline_run order by run_id desc limit 1" >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo '```'; cat data/tests.txt data/published.txt 2> /dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          psql -qAt -c "select '- ['||coalesce(attachment_title,url)||']('||url||'), '||coalesce(organisation,'unknown publisher')||': '||reason from report.held_back where file_id in (select file_id from core.source_file where run_id=(select max(run_id) from core.pipeline_run))" > data/held.md
+          if [ -s data/held.md ]; then
+            { echo "These files arrived this week but looked misread, so their lines are not published yet."; echo; cat data/held.md; echo; echo "To release one, add the missing heading (\`sql/02\`), layout or verdict (\`sql/03\`) or organisation (\`sql/08\`)."; } > data/issue.md
+            gh issue create --title "Files held back on $(date +%F)" --body-file data/issue.md
+          fi
+
+  page:
+    needs: update
+    if: needs.update.outputs.public == 'true'      # GitHub Pages needs a public repository on the free plan
+    runs-on: ubuntu-24.04
+    environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

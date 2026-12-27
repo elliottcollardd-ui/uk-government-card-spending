@@ -1,0 +1,23 @@
+name: Checks
+on: {push: {branches: [main]}, pull_request: {}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: {PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres, PGDATABASE: postgres}
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres, POSTGRES_INITDB_ARGS: "--locale=C.UTF-8 --encoding=UTF8"}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Parsing functions
+        run: ./run.sh build 01 05 && tests/run.sh functions
+      - name: The whole pipeline on 19 published files, step by step and all at once
+        run: tests/test_incremental.sh

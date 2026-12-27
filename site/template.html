@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UK government card spending</title>
+<meta name="claude:search" content="Interactive public-spending page about what UK government bodies buy on payment cards. Shows software spending by year, when each body first bought a chosen tech tool, and one body's spending by group and top sellers, plus the pipeline's run log and test results. Dark green band on top, white below; a data explorer or dashboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1614);--ink:light-dark(#10211d,#e8f0ec);--soft:light-dark(#566b65,#9db3ab);--line:light-dark(#d5dfdb,#27403a);--bar:light-dark(#00463c,#7cc4b0);--hit:light-dark(#d9432f,#ff7f6b);--deep:#00463c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px);max-width:19ch}h2{font-size:clamp(25px,3.2vw,34px)}p{margin:10px 0 0;max-width:66ch}
+.band{padding:clamp(30px,5vw,64px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.top{background:var(--deep);color:#fff}.top p{color:#cfe3dc}
+.top svg{display:block;width:100%;height:auto;margin-top:26px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin:26px 0 0;border-top:1px solid #ffffff40;padding-top:18px}
+.figs dt{color:#cfe3dc;font-size:14px}.figs dd{margin:0;font:700 clamp(24px,3vw,32px)/1.15 "Inter Tight",Inter,sans-serif}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:36px 56px;margin-top:26px}
+label{display:block;font-weight:600;margin-top:20px}select{font:inherit;margin-top:6px;min-height:44px;width:100%;max-width:440px;padding:0 12px;border:1px solid var(--soft);border-radius:6px;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,11em) 1fr minmax(0,6em);gap:12px;align-items:center;padding:5px 0;font-size:15px}
+.row i{display:block;height:14px;border-radius:0 3px 3px 0;background:var(--bar)}.row b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.time{--w:min(38%,25em);position:relative;margin-top:22px;padding-bottom:26px}.time .r{display:grid;grid-template-columns:var(--w) 1fr;gap:12px;align-items:center;height:26px;font-size:14px}
+.time .t{position:relative;height:100%;border-bottom:1px solid var(--line)}.time .t u{position:absolute;top:7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--bar)}.time .t u.f{background:var(--hit)}
+.time .t em{position:absolute;top:2px;font-style:normal;color:var(--soft);font-size:13px;white-space:nowrap;padding:0 12px}
+.axis{display:flex;justify-content:space-between;margin-left:calc(var(--w) + 12px);color:var(--soft);font-size:13px;padding-top:6px}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h3{font-size:17px;margin:0 0 8px}ol{padding-left:1.2em;margin:16px 0 0}li{margin:7px 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:8px 12px 8px 0;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}th{color:var(--soft);font-weight:500}
+.tint{background:light-dark(#eef4f1,#12211d)}a{color:inherit}.note{color:var(--soft);font-size:14px}
+</style></head><body>
+<header class="band top"><div class="in"><h1 id="title">What UK government buys on its cards</h1><p id="lead"></p><svg id="chart" role="img" aria-labelledby="title"></svg><dl class="figs" id="figs"></dl></div></header>
+<main>
+<section class="band"><div class="in"><h2>When each body first bought a tool</h2><p>Pick a technology company. Each dot is the first card purchase by one public body, earliest at the top.</p>
+<label for="tool">Company</label><select id="tool"></select><p id="toolsum"></p><div class="time" id="time"></div></div></section>
+<section class="band tint"><div class="in"><h2>What one body spends its money on</h2><label for="body">Public body</label><select id="body"></select><p id="bodysum"></p>
+<div class="cols"><div><h3>By group</h3><div id="groups"></div></div><div><h3>Largest named sellers</h3><div id="sellers"></div></div></div></div></section>
+<section class="band"><div class="in"><h2>How it stays up to date</h2><div class="cols"><div><ol><li>Every Monday a job asks GOV.UK for its current list of files.</li><li>Only files it has not seen before are downloaded.</li><li>PostgreSQL cleans them. A file that looks misread is held back for a person.</li><li>The tests run. If one fails, nothing is published and the old data stays.</li><li>Only the rows that changed are sent to the published database.</li></ol><p id="tests"></p></div>
+<div><h3>Latest runs</h3><div class="scroll"><table><thead><tr><th>Date</th><th>New files</th><th>Held back</th><th>Purchases</th></tr></thead><tbody id="runs"></tbody></table></div></div></div></div></section>
+</main>
+<footer class="band tint"><div class="in note">Source: card spending files published on <a href="https://www.gov.uk/search/transparency-and-freedom-of-information-releases">GOV.UK</a> under the Open Government Licence v3.0. Cleaned with an automatic process, so single entries can be wrong. A few lines that are clearly not pounds, or large credits with no explanation, are left out of these totals. Large contracts are paid by invoice and are not here. Some bodies, the Ministry of Defence above all, do not publish seller names.</div></footer>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>{
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const n=x=>Number(x).toLocaleString('en-GB'),m=x=>{const a=Math.abs(x);return(x<0?'-':'')+'£'+(a>=1e9?(a/1e9).toFixed(2)+'bn':a>=1e6?(a/1e6).toFixed(1)+'m':a>=1e3?Math.round(a/1e3)+'k':Math.round(a))};
+const mon=s=>{const[y,k]=s.split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][k-1]+' '+y};
+const S=D.software,a=S[0],z=S[S.length-1],fy=y=>`${y}-${String(y+1).slice(2)}`,times=z.spend/a.spend;
+const y1=S[S.length-2],ch=Math.round((z.spend/y1.spend-1)*100);
+$('title').textContent=`Software on government cards: ${m(a.spend)} then, ${m(z.spend)} now`;
+$('lead').textContent=`Software and cloud purchases by the same ${D.panel} public bodies, in financial years from April to March. The latest complete year is ${Math.abs(ch)}% ${ch<0?'below':'above'} the one before it, and ${times.toFixed(1)} times ${fy(a.year)}.`;
+const top=Math.max(...S.map(s=>s.spend)),W=1100,H=330,st=W/S.length;
+$('chart').setAttribute('viewBox',`0 0 ${W} ${H}`);
+$('chart').innerHTML=S.map((s,i)=>{const h=s.spend/top*240,x=i*st+st*.14,w=st*.72,c=x+w/2;return`<g><title>${fy(s.year)}: ${m(s.spend)}</title><rect x="${x}" y="${H-34-h}" width="${w}" height="${h}" rx="3" fill="${i==S.length-1?'#ff6f59':'#e6f5c8'}"/><text x="${c}" y="${H-44-h}" text-anchor="middle" fill="#fff" font-size="21" font-weight="600">${m(s.spend)}</text><text x="${c}" y="${H-8}" text-anchor="middle" fill="#cfe3dc" font-size="18">${fy(s.year)}</text></g>`}).join('');
+$('figs').innerHTML=[['Purchases',n(D.totals.purchases)],['Total spent',m(D.totals.spend)],['Public bodies',D.totals.bodies],['Files read',n(D.files.all)],['Last checked',new Date(D.run.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+const bars=(rows,el)=>{const t=Math.max(...rows.map(r=>r[1]),1);el.innerHTML=rows.map(r=>`<div class="row"><span>${esc(r[0])}</span><span><i style="width:${Math.max(0,r[1]/t*100)}%"></i></span><b>${m(r[1])}</b></div>`).join('')||'<p class="note">This body does not publish seller names.</p>'};
+const tools=[...D.tools].sort((x,y)=>x.name.localeCompare(y.name)),d0=+new Date(D.totals.first),d1=+new Date(D.totals.last);
+$('tool').innerHTML=tools.map(t=>`<option>${esc(t.name)}</option>`).join('');
+const full=Object.fromEntries(D.bodies.map(b=>[b.short,b.name]));
+const tool=()=>{const t=tools.find(t=>t.name==$('tool').value)||tools[0],b=t.bodies;
+$('toolsum').textContent=`${b.length} ${b.length==1?'body has':'bodies have'} bought from ${t.name} by card: ${n(t.purchases)} purchases, ${m(t.spend)} in total. First: ${full[b[0][0]]}, ${mon(b[0][1])}.`;
+$('time').innerHTML=b.map((r,i)=>{const p=(new Date(r[1])-d0)/(d1-d0)*100;return`<div class="r"><span class="nm" title="${esc(full[r[0]]||r[0])}">${esc(full[r[0]]||r[0])}</span><span class="t"><u class="${i?'':'f'}" style="left:${p}%"></u><em style="${p>70?'right:'+(100-p)+'%':'left:'+p+'%'}">${mon(r[1])}</em></span></div>`}).join('')+`<div class="axis"><span>${D.totals.first.slice(0,4)}</span><span>${D.totals.last.slice(0,4)}</span></div>`};
+$('tool').value=tools.some(t=>t.name=='Slack')?'Slack':tools[0].name;$('tool').onchange=tool;tool();
+$('body').innerHTML=D.bodies.map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('');
+const body=()=>{const b=D.bodies[$('body').value];$('bodysum').textContent=`${n(b.purchases)} purchases worth ${m(b.spend)}, from ${mon(b.first)} to ${mon(b.last)}.`;bars(b.groups,$('groups'));bars(b.sellers||[],$('sellers'))};
+$('body').value=Math.max(0,D.bodies.findIndex(b=>b.short=='HO'));$('body').onchange=body;body();
+$('tests').textContent=`Latest run: ${D.tests.passed} checks passed, ${D.tests.failed} failed. ${n(D.files.held)} ${D.files.held==1?'file is':'files are'} held back.`;
+$('runs').innerHTML=D.runs.map(r=>`<tr><td>${esc(r.at.split('-').reverse().join('/'))}</td><td>${n(r.new)}</td><td>${n(r.held)}</td><td>${n(r.purchases)}</td></tr>`).join('');
+}</script></body></html>
