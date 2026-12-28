@@ -4,6 +4,9 @@ Every UK government department publishes what it buys on payment cards, each in 
 those files on GOV.UK, turns 7,529 of them into one clean PostgreSQL database of 2.1 million purchases, and adds new
 ones every Monday without a person touching it.
 
+**[See the results](https://elliottcollardd-ui.github.io/uk-government-card-spending/)** ·
+[download the finished database](https://github.com/elliottcollardd-ui/uk-government-card-spending/releases/tag/data) (restore it with `pg_restore`)
+
 ```mermaid
 flowchart LR
   A[GOV.UK<br>search and content API] -->|list of files| B{new or<br>changed?}
